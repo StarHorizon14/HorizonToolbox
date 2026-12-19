@@ -16,10 +16,10 @@ namespace Robust.Server.Threading;
 /// in <c>ProcessNow</c> for parallel jobs instead of sleeping on a kernel wait handle.
 /// Lives in Robust.Server so that Robust.Shared and Robust.Client stay unmodified.
 /// </summary>
-internal sealed class ServerParallelManager : IParallelManagerInternal
+internal sealed partial class ServerParallelManager : IParallelManagerInternal
 {
-    [Dependency] private readonly IConfigurationManager _cfg = default!;
-    [Dependency] private readonly ILogManager _logs = default!;
+    [Dependency] private IConfigurationManager _cfg = default!;
+    [Dependency] private ILogManager _logs = default!;
 
     public event Action? ParallelCountChanged;
     public int ParallelProcessCount { get; private set; }
