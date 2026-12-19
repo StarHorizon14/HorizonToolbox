@@ -37,6 +37,7 @@ public sealed class MsgStateLeavePvs : NetMessage
         }
 
         length = buffer.ReadInt32();
+        buffer.AssertAtLeastSize(length * NetMessageExt.SizeOfNetEntity);
         ChunkEntities = new(length);
 
         for (int i = 0; i < length; i++)

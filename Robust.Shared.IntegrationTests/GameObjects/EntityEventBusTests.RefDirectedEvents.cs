@@ -1,6 +1,5 @@
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
-using Robust.Shared.IoC;
 using Robust.Shared.Map;
 using Robust.Shared.Reflection;
 using Robust.UnitTesting.Server;
@@ -20,17 +19,51 @@ namespace Robust.UnitTesting.Shared.GameObjects
                 .RegisterEntitySystems(factory => factory.LoadExtraSystemType<SubscribeCompRefDirectedEventSystem>())
                 .InitializeInstance();
 
-            var map = simulation.CreateMap().MapId;
-            var entity = simulation.SpawnEntity(null, new MapCoordinates(0, 0, map));
-            IoCManager.Resolve<IEntityManager>().AddComponent<DummyComponent>(entity);
+            var entMan = simulation.Resolve<IEntityManager>();
+            var mapSys = entMan.System<SharedMapSystem>();
+            mapSys.CreateMap(out var map);
+            var entity = entMan.Spawn(null, new MapCoordinates(0, 0, map));
+            entMan.AddComponent<DummyComponent>(entity);
 
             // Act.
             var testEvent = new TestStructEvent {TestNumber = 5};
-            var eventBus = simulation.Resolve<IEntityManager>().EventBus;
+            var eventBus = entMan.EventBus;
             eventBus.RaiseLocalEvent(entity, ref testEvent, true);
 
             // Check that the entity system changed the value correctly
             Assert.That(testEvent.TestNumber, Is.EqualTo(10));
+        }
+
+        /// <summary>
+        /// Raising a boxed struct through the non-generic <c>object</c> overloads must hand handlers the struct
+        /// inside the box, not the object reference itself.
+        /// </summary>
+        [Test]
+        public void SubscribeCompRefDirectedEventBoxed([Values] bool byRef, [Values] bool broadcast)
+        {
+            var simulation = RobustServerSimulation
+                .NewSimulation()
+                .RegisterComponents(factory => factory.RegisterClass<DummyComponent>())
+                .RegisterEntitySystems(factory => factory.LoadExtraSystemType<SubscribeCompRefDirectedEventSystem>())
+                .InitializeInstance();
+
+            var entMan = simulation.Resolve<IEntityManager>();
+            var mapSys = entMan.System<SharedMapSystem>();
+            mapSys.CreateMap(out var map);
+            var entity = entMan.Spawn(null, new MapCoordinates(0, 0, map));
+            entMan.AddComponent<DummyComponent>(entity);
+
+            object boxed = new TestStructEvent {TestNumber = 5};
+            var original = boxed;
+            var eventBus = entMan.EventBus;
+            if (byRef)
+                eventBus.RaiseLocalEvent(entity, ref boxed, broadcast);
+            else
+                eventBus.RaiseLocalEvent(entity, boxed, broadcast);
+
+            // The handler asserts it saw 5 and writes 10 into the box. The reference itself must be untouched.
+            Assert.That(boxed, Is.SameAs(original));
+            Assert.That(((TestStructEvent) boxed).TestNumber, Is.EqualTo(10));
         }
 
         [Reflect(false)]
@@ -84,15 +117,17 @@ namespace Robust.UnitTesting.Shared.GameObjects
                 })
                 .InitializeInstance();
 
-            var map = simulation.CreateMap().MapId;
-            var entity = simulation.SpawnEntity(null, new MapCoordinates(0, 0, map));
-            IoCManager.Resolve<IEntityManager>().AddComponent<OrderAComponent>(entity);
-            IoCManager.Resolve<IEntityManager>().AddComponent<OrderBComponent>(entity);
-            IoCManager.Resolve<IEntityManager>().AddComponent<OrderCComponent>(entity);
+            var entMan = simulation.Resolve<IEntityManager>();
+            var mapSys = entMan.System<SharedMapSystem>();
+            mapSys.CreateMap(out var map);
+            var entity = entMan.Spawn(null, new MapCoordinates(0, 0, map));
+            entMan.AddComponent<OrderAComponent>(entity);
+            entMan.AddComponent<OrderBComponent>(entity);
+            entMan.AddComponent<OrderCComponent>(entity);
 
             // Act.
             var testEvent = new TestStructEvent {TestNumber = 5};
-            var eventBus = simulation.Resolve<IEntityManager>().EventBus;
+            var eventBus = entMan.EventBus;
             eventBus.RaiseLocalEvent(entity, ref testEvent, true);
 
             // Check that the entity systems changed the value correctly
@@ -109,7 +144,7 @@ namespace Robust.UnitTesting.Shared.GameObjects
                 SubscribeLocalEvent<OrderAComponent, TestStructEvent>(OnA, new[]{typeof(OrderBSystem)}, new[]{typeof(OrderCSystem)});
             }
 
-            private void OnA(EntityUid uid, OrderAComponent component, ref TestStructEvent args)
+            private static void OnA(EntityUid uid, OrderAComponent component, ref TestStructEvent args)
             {
                 // Second handler being ran.
                 Assert.That(args.TestNumber, Is.EqualTo(0));
@@ -127,7 +162,7 @@ namespace Robust.UnitTesting.Shared.GameObjects
                 SubscribeLocalEvent<OrderBComponent, TestStructEvent>(OnB, null, new []{typeof(OrderASystem)});
             }
 
-            private void OnB(EntityUid uid, OrderBComponent component, ref TestStructEvent args)
+            private static void OnB(EntityUid uid, OrderBComponent component, ref TestStructEvent args)
             {
                 // Last handler being ran.
                 Assert.That(args.TestNumber, Is.EqualTo(10));
@@ -145,7 +180,7 @@ namespace Robust.UnitTesting.Shared.GameObjects
                 SubscribeLocalEvent<OrderCComponent, TestStructEvent>(OnC);
             }
 
-            private void OnC(EntityUid uid, OrderCComponent component, ref TestStructEvent args)
+            private static void OnC(EntityUid uid, OrderCComponent component, ref TestStructEvent args)
             {
                 // First handler being ran.
                 Assert.That(args.TestNumber, Is.EqualTo(5));
@@ -153,9 +188,7 @@ namespace Robust.UnitTesting.Shared.GameObjects
             }
         }
 
-        private sealed partial class DummyTwoComponent : Component
-        {
-        }
+        private sealed partial class DummyTwoComponent : Component;
 
         [ByRefEvent]
         private struct TestStructEvent

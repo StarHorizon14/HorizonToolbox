@@ -170,6 +170,12 @@ namespace Robust.Client
             // This prevents Content.Client being loaded twice and things like csi blowing up because of it.
             _modLoader.SetUseLoadContext(!ContentStart);
             var disableSandbox = Environment.GetEnvironmentVariable("ROBUST_DISABLE_SANDBOX") == "1";
+
+#if FULL_RELEASE
+            if (disableSandbox)
+                throw new InvalidOperationException("Full release builds do not support disabling the sandbox via an environment flag");
+#endif
+
             _modLoader.SetEnableSandboxing(!disableSandbox && Options.Sandboxing);
             if (!LoadModules())
                 return false;
@@ -181,6 +187,7 @@ namespace Robust.Client
 
             _loadscr.EndLoadingSection();
 
+            _loadscr.LoadingStep(_reflectionManager.Initialize, _reflectionManager);
             _loadscr.LoadingStep(_serializationManager.Initialize, _serializationManager);
             _loadscr.LoadingStep(_loc.Initialize, _loc);
 
@@ -225,12 +232,12 @@ namespace Robust.Client
                 "Check bad file extensions");
 
             _loadscr.LoadingStep(_reload.Initialize, _reload);
-            _loadscr.LoadingStep(_reflectionManager.Initialize, _reflectionManager);
             _loadscr.LoadingStep(_xamlProxyManager.Initialize, _xamlProxyManager);
             _loadscr.LoadingStep(_xamlHotReloadManager.Initialize, _xamlHotReloadManager);
             _loadscr.BeginLoadingSection(_prototypeManager);
             _prototypeManager.Initialize();
             _prototypeManager.LoadDefaultPrototypes();
+            _resourceCache.AfterDeserialization();
             _loadscr.EndLoadingSection();
             _loadscr.LoadingStep(_userInterfaceManager.Initialize, "UI init");
             _loadscr.LoadingStep(_eyeManager.Initialize, _eyeManager);
@@ -699,6 +706,7 @@ namespace Robust.Client
                 _transfer.FrameUpdate();
             }
 
+            _audio.FrameUpdate(frameEventArgs.DeltaSeconds);
             _audio.FlushALDisposeQueues();
         }
 
