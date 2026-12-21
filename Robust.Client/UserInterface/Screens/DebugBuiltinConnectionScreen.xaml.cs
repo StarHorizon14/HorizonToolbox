@@ -29,6 +29,8 @@ public sealed partial class DebugBuiltinConnectionScreen : UIScreen
     // ReSharper disable once InconsistentNaming
     private static readonly Regex IPv6Regex = new(@"\[(.*:.*:.*)](?::(\d+))?");
 
+    private bool _isConnecting = false;
+
     public DebugBuiltinConnectionScreen()
     {
         RobustXamlLoader.Load(this);
@@ -44,17 +46,10 @@ public sealed partial class DebugBuiltinConnectionScreen : UIScreen
         _client.RunLevelChanged += RunLevelChanged;
 
         ConnectButton.OnPressed += ConnectButtonOnOnPressed;
-        UpdateConnectButtonState();
     }
 
     private void ConnectButtonOnOnPressed(BaseButton.ButtonEventArgs obj)
     {
-        if (_client.RunLevel >= ClientRunLevel.Connecting)
-        {
-            UpdateConnectButtonState();
-            return;
-        }
-
         var inputName = UsernameEdit.Text.Trim();
         var configName = _cfg.GetCVar(CVars.PlayerName);
 
@@ -74,7 +69,7 @@ public sealed partial class DebugBuiltinConnectionScreen : UIScreen
             _cfg.SaveToFile();
         }
 
-        UpdateConnectButtonState(true);
+        SetConnectingState(true);
         _net.ConnectFailed += OnConnectFailed;
 
         try
@@ -87,7 +82,7 @@ public sealed partial class DebugBuiltinConnectionScreen : UIScreen
             _userInterface.Popup(Loc.GetString("debug-builtin-connection-screen-failed-to-connect", ("reason", e.Message)));
             Logger.Warning(e.ToString());
             _net.ConnectFailed -= OnConnectFailed;
-            UpdateConnectButtonState();
+            SetConnectingState(false);
         }
     }
 
@@ -134,15 +129,11 @@ public sealed partial class DebugBuiltinConnectionScreen : UIScreen
         switch (args.NewLevel)
         {
             case ClientRunLevel.Connecting:
-                UpdateConnectButtonState(true);
+                SetConnectingState(true);
                 break;
             case ClientRunLevel.Connected:
-            case ClientRunLevel.InGame:
+                SetConnectingState(false);
                 _net.ConnectFailed -= OnConnectFailed;
-                UpdateConnectButtonState();
-                break;
-            default:
-                UpdateConnectButtonState();
                 break;
         }
     }
@@ -151,11 +142,12 @@ public sealed partial class DebugBuiltinConnectionScreen : UIScreen
     {
         _userInterface.Popup(Loc.GetString("debug-builtin-connection-screen-failed-to-connect",("reason", args.Reason)));
         _net.ConnectFailed -= OnConnectFailed;
-        UpdateConnectButtonState();
+        SetConnectingState(false);
     }
 
-    private void UpdateConnectButtonState(bool connecting = false)
+    private void SetConnectingState(bool state)
     {
-        ConnectButton.Disabled = connecting || _client.RunLevel >= ClientRunLevel.Connecting;
+        _isConnecting = state;
+        ConnectButton.Disabled = state;
     }
 }

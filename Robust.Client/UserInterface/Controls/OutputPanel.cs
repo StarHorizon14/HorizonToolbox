@@ -80,14 +80,6 @@ namespace Robust.Client.UserInterface.Controls
             };
         }
 
-        protected override void ChildAdded(Control newChild)
-        {
-            base.ChildAdded(newChild);
-
-            _scrollBar?.SetPositionLast();
-            _scrollDownButton?.SetPositionLast();
-        }
-
         public int EntryCount => _entries.Count;
 
         public StyleBox? StyleBoxOverride
@@ -181,7 +173,6 @@ namespace Robust.Client.UserInterface.Controls
 
             var entry = new RichTextEntry(message, this, _tagManager, tagsAllowed, defaultColor);
             entry.Update(_tagManager, _getFont(), _getContentBox().Width, UIScale);
-            _entries[index].RemoveControls();
             _entries[index] = entry;
 
             AddNewItemHeight(font, in entry);

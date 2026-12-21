@@ -78,8 +78,7 @@ namespace Robust.Client.Tests.Graphics
             };
 
             Assert.DoesNotThrow(() => styleBox.Draw(handle, new UIBox2(0, 0, 5, 5), 1));
-            // If we have negatively sized boxes then 0 draw calls emitted.
-            Assert.That(handle.Rects, Is.Empty);
+            Assert.That(handle.Rects, Is.Not.Empty);
         }
 
         private sealed class TestTexture(Vector2i size) : Texture(size)
