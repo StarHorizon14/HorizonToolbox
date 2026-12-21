@@ -195,7 +195,10 @@ namespace Robust.Client.UserInterface.Controls
             _tabBoxes.Clear();
 
             if (!_tabsVisible)
+            {
+                _enclosingTabHeight = 0;
                 return;
+            }
 
             for (var i = 0; i < ChildCount; i++)
             {
